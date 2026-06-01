@@ -1,0 +1,29 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+logs/
+*.log
+
+## EF migrations designer files (keep .cs migrations, ignore snapshots from other envs)
+# API/Data/Migrations/*ModelSnapshot.cs
+
+## Node / React
+Web/node_modules/
+Web/dist/
+Web/.env.local
+
+## Docker
+.env
+
+## Coverage
+**/coverage/
+**/TestResults/
+**/*.trx
+**/*.cobertura.xml
+
+## OS
+.DS_Store
+Thumbs.db

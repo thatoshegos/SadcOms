@@ -1,0 +1,284 @@
+{
+  "info": {
+    "name": "SADC OMS API",
+    "description": "SADC Order Management System — full API collection.\nBase URL: http://localhost:5000",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl",    "value": "http://localhost:5000" },
+    { "key": "customerId", "value": "11111111-0000-0000-0000-000000000001" },
+    { "key": "orderId",    "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customers",
+      "item": [
+        {
+          "name": "POST Create Customer (ZA)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "create-cust-001" }
+            ],
+            "url": "{{baseUrl}}/api/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Thabo Nkosi\",\n  \"email\": \"thabo@example.co.za\",\n  \"countryCode\": \"ZA\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('customerId', body.id);",
+              "pm.test('Has ZAR currency', () => pm.expect(body.acceptedCurrencies).to.include('ZAR'));"
+            ]}
+          }]
+        },
+        {
+          "name": "POST Create Customer (NA — CMA)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Naledi Dlamini\",\n  \"email\": \"naledi@example.com.na\",\n  \"countryCode\": \"NA\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('Accepts both NAD and ZAR (CMA)', () => {",
+              "  pm.expect(body.acceptedCurrencies).to.include('NAD');",
+              "  pm.expect(body.acceptedCurrencies).to.include('ZAR');",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "POST Create Customer (invalid country)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/customers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bob\",\n  \"email\": \"bob@us.com\",\n  \"countryCode\": \"US\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 400 for non-SADC country', () => pm.response.to.have.status(400));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET Customer by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/customers/{{customerId}}"
+          }
+        },
+        {
+          "name": "GET Customers list (search)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/customers?search=Thabo&page=1&pageSize=10",
+              "query": [
+                { "key": "search",   "value": "Thabo" },
+                { "key": "page",     "value": "1" },
+                { "key": "pageSize", "value": "10" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "POST Create Order (ZAR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",   "value": "application/json" },
+              { "key": "Idempotency-Key","value": "create-order-001" }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"currencyCode\": \"ZAR\",\n  \"lineItems\": [\n    { \"productSku\": \"LAPTOP-001\", \"quantity\": 1, \"unitPrice\": 12999.99 },\n    { \"productSku\": \"MOUSE-002\",  \"quantity\": 2, \"unitPrice\": 349.50  }\n  ]\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('orderId', body.id);",
+              "pm.test('Status is Pending', () => pm.expect(body.status).to.eql('Pending'));",
+              "pm.test('Total calculated server-side', () => {",
+              "  pm.expect(body.totalAmount).to.eql(13698.99);",
+              "});",
+              "pm.test('Has allowed transitions', () => {",
+              "  pm.expect(body.allowedTransitions).to.include('Paid');",
+              "  pm.expect(body.allowedTransitions).to.include('Cancelled');",
+              "});"
+            ]}
+          }]
+        },
+        {
+          "name": "POST Create Order (invalid currency for country)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"currencyCode\": \"BWP\",\n  \"lineItems\": [\n    { \"productSku\": \"ITEM-001\", \"quantity\": 1, \"unitPrice\": 100 }\n  ]\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('400 for invalid currency pairing', () => pm.response.to.have.status(400));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET Order by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/orders/{{orderId}}"
+          }
+        },
+        {
+          "name": "GET Orders list (filter by status)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/orders?status=0&page=1&pageSize=20&sort=createdAt",
+              "query": [
+                { "key": "status",   "value": "0" },
+                { "key": "page",     "value": "1" },
+                { "key": "pageSize", "value": "20" },
+                { "key": "sort",     "value": "createdAt" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PUT Transition → Paid",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type",    "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "status-paid-{{orderId}}" }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"newStatus\": 1 }"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Order is now Paid', () => pm.expect(pm.response.json().status).to.eql('Paid'));"
+            ]}
+          }]
+        },
+        {
+          "name": "PUT Transition → Fulfilled",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type",    "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "status-fulfilled-{{orderId}}" }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"newStatus\": 2 }"
+            }
+          }
+        },
+        {
+          "name": "PUT Invalid Transition (Pending → Fulfilled)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"newStatus\": 2 }"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('400 for invalid transition', () => pm.response.to.have.status(400));"
+            ]}
+          }]
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "GET Orders in ZAR",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/orders/zar?page=1&pageSize=20",
+              "query": [
+                { "key": "page",     "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Has grandTotalZar', () => pm.expect(body.grandTotalZar).to.be.a('number'));",
+              "pm.test('Has FX note', () => pm.expect(body.note).to.be.a('string'));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET FX Rates",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reports/fx-rates"
+          }
+        }
+      ]
+    }
+  ]
+}
